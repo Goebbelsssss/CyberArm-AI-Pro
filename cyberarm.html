@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>CyberArm AI Pro | 计时赛 · 称号系统</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+    :root {
+      --bg-deep: #02050a; --bg-panel: #0b1018; --accent: #00ffbd; --accent-dim: rgba(0,255,189,0.45);
+      --warning: #ffb444; --danger: #ff4757; --info: #3b9eff; --text: #e6edf3; --text-dim: #8892a6;
+      --border: rgba(0,255,189,0.22); --glass: rgba(11,16,24,0.92); --glass-light: rgba(16,23,35,0.85);
+      --radius: 16px; --radius-sm: 10px;
+      --font-mono: 'JetBrains Mono','Cascadia Code','Courier New',monospace;
+      --font-ui: 'Inter','Segoe UI','PingFang SC',system-ui,sans-serif;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: var(--bg-deep); font-family: var(--font-ui); overflow: hidden; height: 100vh; width: 100vw; color: var(--text); user-select: none; }
+    .scanlines-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 999; background: repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,255,189,0.015) 3px,rgba(0,255,189,0.015) 6px); }
+    .scanline-bar { position: fixed; width: 100%; height: 2px; background: linear-gradient(90deg,transparent,rgba(0,255,189,0.3),transparent); top: 0; left: 0; z-index: 1000; pointer-events: none; will-change: transform; animation: scanDown 4s linear infinite; }
+    @keyframes scanDown { 0% { transform: translateY(-2px); opacity: 0.6; } 100% { transform: translateY(105vh); opacity: 0.1; } }
+    .vignette { position: fixed; inset: 0; pointer-events: none; z-index: 998; background: radial-gradient(circle at center, transparent 40%, rgba(0,0,0,0.6) 100%); }
+    #loader { position: fixed; inset: 0; background: var(--bg-deep); z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity 0.8s ease; }
+    #loader.hidden { opacity: 0; pointer-events: none; }
+    .loader-ring { width: 80px; height: 80px; border: 3px solid rgba(0,255,189,0.1); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 24px; box-shadow: 0 0 30px var(--accent-dim); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader-text { font-family: var(--font-mono); font-size: 13px; color: var(--accent); letter-spacing: 4px; text-transform: uppercase; }
+    .loader-sub { font-size: 11px; color: var(--text-dim); margin-top: 8px; letter-spacing: 1px; max-width: 400px; text-align: center; line-height: 1.5; }
+    .loader-error { margin-top: 16px; padding: 10px 18px; border: 1px solid var(--danger); color: var(--danger); font-family: var(--font-mono); font-size: 11px; border-radius: var(--radius-sm); background: rgba(255,71,87,0.08); max-width: 80vw; text-align: center; line-height: 1.6; display: none; }
+    #ui-layer { position: fixed; inset: 0; pointer-events: none; z-index: 20; display: flex; flex-direction: column; }
+    .clickable { pointer-events: auto; }
+    .topbar { height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 32px; background: linear-gradient(180deg, rgba(11,16,24,0.95) 0%, rgba(11,16,24,0.85) 100%); border-bottom: 1px solid var(--border); backdrop-filter: blur(8px); }
+    .logo { font-family: var(--font-mono); font-size: 20px; font-weight: 800; letter-spacing: 4px; color: var(--accent); text-shadow: 0 0 24px var(--accent-dim); display: flex; align-items: baseline; gap: 12px; }
+    .logo span { font-weight: 400; color: var(--text-dim); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; }
+    .topbar-meta { font-size: 11px; color: var(--text-dim); text-align: right; line-height: 1.6; font-family: var(--font-mono); }
+    .topbar-meta em { color: var(--accent); font-style: normal; font-weight: 700; }
+    .topbar-meta .live-indicator { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); margin-right: 6px; animation: pulse-live 2s ease-in-out infinite; }
+    @keyframes pulse-live { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(0.8); } }
+    .sidebar { position: absolute; left: 16px; top: 76px; width: 360px; bottom: 24px; background: var(--glass); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 18px; backdrop-filter: blur(8px); overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 16px 50px rgba(0,0,0,0.75); }
+    .sidebar::-webkit-scrollbar { width: 4px; }
+    .sidebar::-webkit-scrollbar-thumb { background: rgba(0,255,189,0.3); border-radius: 4px; }
+    .section-title { font-size: 10px; text-transform: uppercase; letter-spacing: 3px; color: var(--accent); margin: 12px 0 6px; font-weight: 700; border-bottom: 1px solid rgba(0,255,189,0.15); padding-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+    .section-title::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .ctrl-group { margin-bottom: 6px; }
+    .ctrl-label { font-size: 10px; color: var(--text-dim); display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-weight: 500; }
+    .ctrl-label .val { color: var(--accent); font-family: var(--font-mono); font-size: 11px; min-width: 48px; text-align: right; font-weight: 700; background: rgba(0,255,189,0.08); padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(0,255,189,0.15); }
+    .ctrl-label .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; display: flex; align-items: center; gap: 6px; }
+    .key-hint { display: inline-block; font-family: var(--font-mono); font-size: 9px; color: #4a5568; background: rgba(255,255,255,0.05); padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.08); margin-left: 4px; }
+    .joint-gauge { display: inline-block; width: 28px; height: 3px; background: #1b2433; border-radius: 2px; position: relative; overflow: hidden; margin-left: 6px; }
+    .joint-gauge-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--info)); border-radius: 2px; }
+    input[type="range"] { -webkit-appearance: none; width: 100%; height: 5px; background: #141d2b; border-radius: 3px; outline: none; cursor: pointer; margin: 3px 0; border: 1px solid rgba(255,255,255,0.04); }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; background: var(--accent); border-radius: 50%; border: 2px solid #0b1018; box-shadow: 0 0 16px var(--accent-dim), 0 0 4px rgba(0,0,0,0.5); cursor: pointer; transition: transform 0.15s ease; }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn { background: rgba(0,255,189,0.04); border: 1px solid rgba(0,255,189,0.35); color: var(--accent); padding: 10px 14px; font-size: 10px; font-weight: 600; cursor: pointer; border-radius: var(--radius-sm); text-transform: uppercase; letter-spacing: 1.2px; transition: all 0.3s cubic-bezier(0.4,0,0.2,1); text-align: center; flex: 1; white-space: nowrap; font-family: var(--font-ui); position: relative; overflow: hidden; }
+    .btn::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg,transparent,rgba(0,255,189,0.1),transparent); transform: translateX(-100%); transition: transform 0.5s ease; }
+    .btn:hover:not(:disabled)::before { transform: translateX(100%); }
+    .btn:hover:not(:disabled) { background: var(--accent); color: #02050a; border-color: var(--accent); box-shadow: 0 6px 24px rgba(0,255,189,0.45); transform: translateY(-2px); }
+    .btn:disabled { opacity: 0.25; cursor: not-allowed; filter: grayscale(0.8); }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), rgba(0,255,189,0.8)); color: #02050a; border-color: var(--accent); font-weight: 700; text-shadow: none; }
+    .btn-warn { border-color: var(--danger); color: var(--danger); background: rgba(255,71,87,0.04); }
+    .btn-warn:hover:not(:disabled) { background: var(--danger); color: #fff; box-shadow: 0 6px 24px rgba(255,71,87,0.5); border-color: var(--danger); }
+    .btn-info { border-color: var(--info); color: var(--info); background: rgba(59,158,255,0.04); }
+    .btn-info:hover:not(:disabled) { background: var(--info); color: #fff; box-shadow: 0 6px 24px rgba(59,158,255,0.45); border-color: var(--info); }
+    .telemetry { position: absolute; right: 18px; top: 76px; width: 260px; background: var(--glass-light); border: 1px solid rgba(255,255,255,0.06); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); padding: 16px 18px; font-family: var(--font-mono); font-size: 11px; backdrop-filter: blur(8px); box-shadow: 0 10px 32px rgba(0,0,0,0.65); line-height: 1.8; }
+    .telemetry .tel-header { color: var(--accent); letter-spacing: 2.5px; font-size: 10px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px; margin-bottom: 10px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; }
+    .tel-row { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; }
+    .tel-label { color: var(--text-dim); font-size: 10px; }
+    .tel-val { color: var(--accent); font-weight: 700; font-size: 12px; text-shadow: 0 0 10px rgba(0,255,189,0.2); }
+    .tel-divider { height: 1px; background: rgba(255,255,255,0.05); margin: 8px 0; }
+    .status-bar { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.88); border: 1px solid var(--border); border-radius: 40px; padding: 10px 32px; display: flex; align-items: center; gap: 14px; backdrop-filter: blur(16px); font-size: 13px; white-space: nowrap; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+    .status-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 16px var(--accent), 0 0 4px var(--accent); transition: all 0.4s ease; position: relative; }
+    .status-dot::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid var(--accent); opacity: 0.4; animation: ripple 2s ease-out infinite; }
+    @keyframes ripple { 0% { transform: scale(1); opacity: 0.4; } 100% { transform: scale(2); opacity: 0; } }
+    .status-dot.warn { background: var(--warning); box-shadow: 0 0 20px var(--warning); animation: pulse-warn 1s ease-in-out infinite; }
+    .status-dot.danger { background: var(--danger); box-shadow: 0 0 24px var(--danger); animation: pulse-danger 0.6s ease-in-out infinite; }
+    @keyframes pulse-warn { 0%,100%{opacity:1} 50%{opacity:0.5} }
+    @keyframes pulse-danger { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .log-area { flex: 1; min-height: 100px; max-height: 160px; overflow-y: auto; font-size: 10px; color: #697380; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px; font-family: var(--font-mono); line-height: 1.7; mask-image: linear-gradient(to bottom, black 85%, transparent 100%); }
+    .log-area::-webkit-scrollbar { width: 3px; }
+    .log-area::-webkit-scrollbar-thumb { background: rgba(0,255,189,0.2); border-radius: 3px; }
+    .log-entry { opacity: 0; animation: fadeInLog 0.4s forwards; padding: 2px 0; border-left: 2px solid transparent; padding-left: 6px; margin-bottom: 2px; }
+    .log-entry:hover { background: rgba(255,255,255,0.02); border-left-color: rgba(0,255,189,0.3); }
+    @keyframes fadeInLog { to { opacity: 1; } }
+    .log-time { color: #4a5568; margin-right: 6px; }
+    .log-type { color: #5a6577; margin-right: 6px; font-weight: 600; }
+    .log-msg { color: #94a3b8; }
+
+    /* 计时赛入口 */
+    .timer-entry { position: absolute; right: 18px; bottom: 80px; pointer-events: auto; z-index: 30; }
+    .timer-big-btn { background: linear-gradient(135deg, var(--accent), rgba(0,255,189,0.8)); color: #02050a; border: none; padding: 14px 28px; font-size: 13px; font-weight: 700; cursor: pointer; border-radius: 50px; box-shadow: 0 8px 32px rgba(0,255,189,0.45); transition: all 0.3s ease; font-family: var(--font-ui); letter-spacing: 1px; }
+    .timer-big-btn:hover { transform: translateY(-3px) scale(1.05); box-shadow: 0 12px 40px rgba(0,255,189,0.6); }
+
+    /* 称号徽章 */
+    .title-badge { position: absolute; right: 18px; bottom: 148px; pointer-events: none; z-index: 30; display: flex; align-items: center; gap: 8px; background: var(--glass); border: 1px solid var(--border); border-radius: 40px; padding: 8px 16px; backdrop-filter: blur(12px); box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+    .title-badge .badge-icon { font-size: 18px; }
+    .title-badge .badge-text { font-family: var(--font-mono); font-size: 11px; color: var(--accent); font-weight: 700; letter-spacing: 1px; }
+    .title-badge .badge-sub { font-size: 9px; color: var(--text-dim); }
+
+    /* 计时赛HUD */
+    .timer-hud { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.85); border: 1px solid var(--border); border-radius: 40px; padding: 10px 32px; display: none; align-items: center; gap: 24px; backdrop-filter: blur(16px); font-family: var(--font-mono); font-size: 14px; z-index: 25; pointer-events: none; }
+    .timer-hud.active { display: flex; }
+    .hud-block { text-align: center; }
+    .hud-label { font-size: 9px; color: var(--text-dim); letter-spacing: 1px; margin-bottom: 2px; text-transform: uppercase; }
+    .hud-val { font-size: 20px; font-weight: 700; color: var(--accent); letter-spacing: 2px; }
+    .hud-score { color: var(--warning); }
+
+    /* 计时赛设置面板 */
+    .timer-overlay { position: fixed; inset: 0; background: rgba(2,5,10,0.92); z-index: 4000; display: none; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(8px); }
+    .timer-overlay.active { display: flex; }
+    .timer-card { background: var(--glass); border: 1px solid var(--border); border-radius: var(--radius); padding: 36px 40px; width: 480px; max-width: 90vw; box-shadow: 0 24px 80px rgba(0,0,0,0.8); text-align: center; }
+    .timer-card h2 { font-family: var(--font-mono); color: var(--accent); font-size: 22px; letter-spacing: 3px; margin-bottom: 8px; }
+    .timer-card .sub { color: var(--text-dim); font-size: 12px; margin-bottom: 24px; }
+    .timer-card .info { background: rgba(0,255,189,0.04); border: 1px solid rgba(0,255,189,0.15); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 24px; font-size: 11px; color: var(--text-dim); line-height: 1.8; text-align: left; }
+    .timer-card .info strong { color: var(--accent); }
+    .timer-actions { display: flex; gap: 10px; }
+    .timer-actions .btn { flex: 1; padding: 12px; }
+
+    /* 结果面板 */
+    .result-overlay { position: fixed; inset: 0; background: rgba(2,5,10,0.94); z-index: 4500; display: none; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(12px); }
+    .result-overlay.active { display: flex; }
+    .result-card { background: var(--glass); border: 1px solid var(--border); border-radius: var(--radius); padding: 40px 48px; text-align: center; width: 460px; }
+    .result-card h2 { font-family: var(--font-mono); color: var(--accent); font-size: 24px; margin-bottom: 8px; letter-spacing: 2px; }
+    .result-card .result-sub { font-size: 12px; color: var(--text-dim); margin-bottom: 24px; }
+    .result-stat { display: flex; justify-content: center; gap: 40px; margin-bottom: 20px; }
+    .result-stat-box { text-align: center; }
+    .result-stat-box .label { font-size: 10px; color: var(--text-dim); letter-spacing: 1px; margin-bottom: 6px; }
+    .result-stat-box .value { font-family: var(--font-mono); font-size: 36px; font-weight: 700; color: var(--accent); }
+    .result-title-box { background: linear-gradient(135deg, rgba(0,255,189,0.1), rgba(0,255,189,0.02)); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px; margin-bottom: 24px; }
+    .result-title-name { font-family: var(--font-mono); font-size: 18px; color: var(--accent); font-weight: 700; letter-spacing: 2px; margin-bottom: 4px; }
+    .result-title-desc { font-size: 11px; color: var(--text-dim); }
+    .result-actions { display: flex; gap: 12px; justify-content: center; }
+
+    #fatal-overlay { position: fixed; inset: 0; background: rgba(2,5,10,0.95); z-index: 6000; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 40px; text-align: center; }
+    #fatal-overlay.active { display: flex; }
+    .fatal-box { border: 1px solid var(--danger); background: rgba(255,71,87,0.06); padding: 24px 32px; border-radius: var(--radius); max-width: 600px; }
+    .fatal-title { color: var(--danger); font-family: var(--font-mono); font-size: 16px; font-weight: 700; margin-bottom: 12px; letter-spacing: 2px; }
+    .fatal-msg { color: var(--text-dim); font-size: 12px; line-height: 1.8; font-family: var(--font-mono); }
+    @media (max-width: 900px) { .sidebar { width: 280px; } .telemetry { width: 200px; font-size: 9px; } }
+    @media (max-width: 700px) { .sidebar { display: none; } .telemetry { display: none; } .timer-entry { display: none; } .title-badge { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="loader">
+    <div class="loader-ring"></div>
+    <div class="loader-text">CyberArm System Boot</div>
+    <div class="loader-sub">正在初始化 WebGL 渲染器与双托盘识别引擎...<br>若长时间停留，请检查网络</div>
+    <div class="loader-error" id="loader-error"></div>
+  </div>
+  <div id="fatal-overlay">
+    <div class="fatal-box">
+      <div class="fatal-title">⚠️ SYSTEM INITIALIZATION FAILED</div>
+      <div class="fatal-msg" id="fatal-msg">未知错误</div>
+    </div>
+  </div>
+  <div class="scanlines-overlay"></div>
+  <div class="scanline-bar"></div>
+  <div class="vignette"></div>
+
+  <div id="ui-layer">
+    <div class="topbar clickable">
+      <div class="logo">CYBER-ARM <span>智能机械臂仿真交互网站</span></div>
+      <div class="topbar-meta">
+        <span class="live-indicator"></span>2026 安徽省机器人大赛：HTML5网站<br>
+        <span id="clock-display">--:--:--</span>
+      </div>
+    </div>
+
+    <div class="sidebar clickable">
+      <div class="section-title">关节手动覆盖</div>
+      <div id="joint-sliders-container"></div>
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span class="name">夹爪开合度 <span class="key-hint">[Z/X]</span></span>
+          <span id="val-claw" class="val">0%</span>
+        </div>
+        <input type="range" id="slider-claw" min="0" max="100" value="0" step="1">
+      </div>
+
+      <div class="section-title">手动操控</div>
+      <div class="btn-row" style="margin-bottom:6px;">
+        <button class="btn btn-primary" id="btn-manual-grab" style="flex:1;"> 手动抓取</button>
+        <button class="btn" id="btn-manual-release" style="flex:1;"> 手动释放</button>
+      </div>
+
+      <div class="section-title">AI 搬运指令</div>
+      <div class="btn-row" style="margin-bottom:6px;">
+        <button class="btn btn-primary" id="btn-ai-all" style="flex:2;">▶ 搬运全部物料到托盘</button>
+      </div>
+      <div class="btn-row" style="margin-bottom:6px;">
+        <button class="btn" id="btn-ai-single" style="flex:1;"> 搬运最近物料</button>
+        <button class="btn btn-info" id="btn-clear-tray" style="flex:1;"> 清空托盘区</button>
+      </div>
+      <div class="btn-row" style="margin-bottom:6px;">
+        <button class="btn" id="btn-home" style="flex:1;">机械归零</button>
+        <button class="btn" id="btn-inspect" style="flex:1;">巡检姿态</button>
+      </div>
+      <div class="btn-row" style="margin-bottom:6px;">
+        <button class="btn" id="btn-spawn" style="flex:1;"> 随机生成物料</button>
+        <button class="btn" id="btn-spawn-multi" style="flex:1;"> 批量生成物料</button>
+      </div>
+      <div class="btn-row" style="margin-bottom:6px;">
+        <button class="btn btn-warn" id="btn-estop" style="flex:1;">紧急停机</button>
+        <button class="btn" id="btn-reset" style="flex:1;">重置场景</button>
+      </div>
+
+      <div class="section-title">事件日志</div>
+      <div class="log-area" id="log-area"></div>
+      <div style="font-size:9px; color:#4a5568; text-align:right; margin-top:4px; font-family: var(--font-mono); display:flex; justify-content:space-between; align-items:center;">
+        <span>求解器状态:</span>
+        <span id="ik-status-text" style="color: var(--accent);">双托盘 CCD 就绪</span>
+      </div>
+    </div>
+
+    <div class="telemetry clickable">
+      <div class="tel-header"><span>📡 实时遥测</span><span style="font-size:8px; color:var(--text-dim);">LIVE</span></div>
+      <div class="tel-row"><span class="tel-label">TCP_X</span><span class="tel-val" id="tel-x">0.00</span></div>
+      <div class="tel-row"><span class="tel-label">TCP_Y</span><span class="tel-val" id="tel-y">0.00</span></div>
+      <div class="tel-row"><span class="tel-label">TCP_Z</span><span class="tel-val" id="tel-z">0.00</span></div>
+      <div class="tel-divider"></div>
+      <div class="tel-row"><span class="tel-label">末端速度</span><span class="tel-val" id="tel-speed">0.0</span></div>
+      <div class="tel-row"><span class="tel-label">工作半径</span><span class="tel-val" id="tel-radius">0.00</span></div>
+      <div class="tel-row"><span class="tel-label">姿态误差</span><span class="tel-val" id="tel-error">0.000</span></div>
+      <div class="tel-divider"></div>
+      <div class="tel-row"><span class="tel-label">负载状态</span><span id="tel-load" style="color:var(--warning);font-weight:700; font-size:11px;">EMPTY</span></div>
+      <div class="tel-row"><span class="tel-label">待搬运数</span><span class="tel-val" id="tel-remaining">0</span></div>
+      <div class="tel-row"><span class="tel-label">已入托盘</span><span class="tel-val" id="tel-trayed">0</span></div>
+      <div class="tel-row"><span class="tel-label">IK 收敛率</span><span class="tel-val" id="tel-ikrate">100%</span></div>
+      <div class="tel-progress" style="margin-top:6px;"><div class="tel-progress-fill" id="ik-progress" style="width:100%; background: linear-gradient(90deg, var(--accent), var(--info));"></div></div>
+    </div>
+
+    <div class="status-bar clickable">
+      <div class="status-dot" id="status-dot"></div>
+      <span>任务状态:</span>
+      <span id="task-label" style="font-weight:700;">系统就绪 · 双托盘识别引擎</span>
+    </div>
+
+    <!-- 称号徽章 -->
+    <div class="title-badge" id="title-badge">
+      <span class="badge-icon">🥉</span>
+      <div>
+        <div class="badge-text" id="badge-text">见习搬运工</div>
+        <div class="badge-sub">当前称号</div>
+      </div>
+    </div>
+
+    <!-- 计时赛入口 -->
+    <div class="timer-entry" id="timer-entry-wrap">
+      <button class="timer-big-btn" id="btn-timer-entry">⏱️ 计时模式</button>
+    </div>
+
+    <!-- 计时赛HUD -->
+    <div class="timer-hud" id="timer-hud">
+      <div class="hud-block">
+        <div class="hud-label">剩余时间</div>
+        <div class="hud-val" id="hud-time">05:00</div>
+      </div>
+      <div class="hud-block">
+        <div class="hud-label">正确放置</div>
+        <div class="hud-val hud-score" id="hud-score">0</div>
+      </div>
+      <div class="hud-block">
+        <div class="hud-label">场上剩余</div>
+        <div class="hud-val" id="hud-left">0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 计时赛设置面板 -->
+  <div class="timer-overlay" id="timer-overlay">
+    <div class="timer-card">
+      <h2>⏱️ 计时模式</h2>
+      <div class="sub">5分钟极限挑战 · 分类搬运竞速</div>
+      <div class="info">
+        <strong>规则：</strong> 场景生成方形与球形混合物料。使用关节控制或AI指令，将方形物料放入<span style="color:var(--accent)">方形托盘</span>，球形放入<span style="color:var(--warning)">圆形托盘</span>。<br>
+        <strong>计时：</strong> 5 分钟倒计时。放置正确 +1 分，放错不扣分但物料消失。<br>
+        <strong>称号：</strong> 根据最终得分评定段位。
+      </div>
+      <div class="timer-actions">
+        <button class="btn btn-primary" id="btn-start-timer" style="flex:2;">开始 5 分钟挑战</button>
+        <button class="btn" id="btn-cancel-timer" style="flex:1;">返回</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 结果面板 -->
+  <div class="result-overlay" id="result-overlay">
+    <div class="result-card">
+      <h2>挑战结束</h2>
+      <div class="result-sub" id="result-sub">时间到！</div>
+      <div class="result-stat">
+        <div class="result-stat-box">
+          <div class="label">正确放置</div>
+          <div class="value" id="result-score">0</div>
+        </div>
+      </div>
+      <div class="result-title-box">
+        <div class="result-title-name" id="result-title-name">见习搬运工</div>
+        <div class="result-title-desc" id="result-title-desc">再接再厉，还有很大的提升空间！</div>
+      </div>
+      <div class="result-actions">
+        <button class="btn btn-primary" id="btn-result-retry">再来一次</button>
+        <button class="btn" id="btn-result-back">返回主界面</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/23.1.2/tween.umd.js"></script>
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const CONFIG = {
+      links: [
+        { name: 'J1', axis: 'y', min: -170, max: 170, default: 0, offset: new THREE.Vector3(0, 1.50, 0), jointRadius: 0.90, armRadius: 0.72, color: 0xf97316 },
+        { name: 'J2', axis: 'z', min: -55, max: 85, default: 0, offset: new THREE.Vector3(0, 0.70, 0), jointRadius: 0.78, armRadius: 0.62, color: 0xf97316 },
+        { name: 'J3', axis: 'z', min: -125, max: 115, default: -42, offset: new THREE.Vector3(0, 7.20, 0), jointRadius: 0.68, armRadius: 0.52, color: 0xf97316 },
+        { name: 'J4', axis: 'y', min: -180, max: 180, default: 0, offset: new THREE.Vector3(0, 6.20, 0), jointRadius: 0.55, armRadius: 0.42, color: 0x9ca3af },
+        { name: 'J5', axis: 'z', min: -95, max: 95, default: -35, offset: new THREE.Vector3(0, 1.20, 0), jointRadius: 0.48, armRadius: 0.35, color: 0x9ca3af }
+      ],
+      tcpOffset: new THREE.Vector3(0, 1.85, 0),
+      baseHeight: 0.75,
+      // 正常/计时模式共用托盘（右侧，距离约9.2，完全可达）
+      traySquarePos: new THREE.Vector3(8.5, 0.65, 3.5),
+      trayCirclePos: new THREE.Vector3(8.5, 0.65, -3.5),
+      traySquareSize: { x: 5.0, z: 5.0 },
+      trayCircleRadius: 3.0,
+      boxSize: new THREE.Vector3(1.4, 1.2, 1.4),
+      sphereRadius: 0.7,
+      grabDist: 1.45,
+      groundSize: 120,
+      shadowMapSize: 2048,
+      reachMin: 5.0,
+      reachMax: 13.5
+    };
+
+    const STATE = {
+      scene: null, camera: null, renderer: null, controls: null,
+      // 机械臂
+      jointGroups: { J1: null, J2: null, J3: null, J4: null, J5: null },
+      jointAngles: { J1: 0, J2: 0, J3: -42, J4: 0, J5: -35 },
+      targetJointAngles: { J1: 0, J2: 0, J3: -42, J4: 0, J5: -35 },
+      clawPct: 0,
+      lastTelemetryTime: 0,
+      lastUiCache: {},
+      gripperGrp: null, tcpMarker: null, clawLeftGrp: null, clawRightGrp: null,
+      // 状态
+      materials: [], heldMat: null, isHolding: false,
+      aiBusy: false, estop: false,
+      ikSuccessCount: 0, ikTotalCount: 0,
+      tcpPos: new THREE.Vector3(), prevTcpPos: new THREE.Vector3(), tcpSpeed: 0,
+      clock: new THREE.Clock(), frameCount: 0,
+      trajectoryLine: null, trajectoryPoints: [],
+      particles: null, targetMarker: null, targetLine: null,
+      // 计时模式
+      timer: { active: false, score: 0, timeLeft: 300, timerInterval: null, totalSpawned: 0 }
+    };
+
+    const KEYS = {};
+    const KEY_MAP = {
+      'q': { joint: 'J1', dir: 1 }, 'a': { joint: 'J1', dir: -1 },
+      'w': { joint: 'J2', dir: 1 }, 's': { joint: 'J2', dir: -1 },
+      'e': { joint: 'J3', dir: 1 }, 'd': { joint: 'J3', dir: -1 },
+      'r': { joint: 'J4', dir: 1 }, 'f': { joint: 'J4', dir: -1 },
+      't': { joint: 'J5', dir: 1 }, 'g': { joint: 'J5', dir: -1 },
+      'z': { claw: -1 }, 'x': { claw: 1 }
+    };
+
+    const TITLES = [
+      { min: 0, icon: '🌱', name: '见习搬运工', desc: '起步阶段，熟悉机械臂操作' },
+      { min: 5, icon: '🥉', name: '青铜技师', desc: '已掌握基本抓取技巧' },
+      { min: 8, icon: '🥈', name: '白银工匠', desc: '动作连贯，效率初显' },
+      { min: 10, icon: '🥇', name: '黄金大师', desc: '精准分类，行云流水' },
+      { min: 15, icon: '💎', name: '铂金专家', desc: '接近工业级水准' },
+      { min: 20, icon: '👑', name: '传奇机械臂', desc: '神乎其技，无可挑剔' }
+    ];
+
+    const D = {
+      jointSliders: {}, jointDisplays: {}, jointGauges: {},
+      sClaw: null, vClaw: null,
+      telX: null, telY: null, telZ: null, telSpeed: null, telRadius: null, telError: null,
+      telLoad: null, telRemaining: null, telTrayed: null, telIkRate: null,
+      taskLabel: null, statusDot: null,
+      logArea: null, ikText: null, ikProgress: null,
+      clock: null,
+      btnManualGrab: null, btnManualRelease: null,
+      btnAll: null, btnSingle: null, btnClearTray: null,
+      btnHome: null, btnInspect: null,
+      btnSpawn: null, btnSpawnMulti: null,
+      btnEstop: null, btnReset: null,
+      badgeText: null, badgeIcon: null,
+      timerEntryWrap: null,
+      timerOverlay: null, timerHud: null, resultOverlay: null,
+      hudTime: null, hudScore: null, hudLeft: null,
+      btnTimerEntry: null, btnStartTimer: null, btnCancelTimer: null,
+      btnResultRetry: null, btnResultBack: null,
+      resultScore: null, resultTitleName: null, resultTitleDesc: null, resultSub: null,
+      loader: document.getElementById('loader'),
+      loaderError: document.getElementById('loader-error'),
+      fatalOverlay: document.getElementById('fatal-overlay'),
+      fatalMsg: document.getElementById('fatal-msg')
+    };
+
+    function showFatal(msg) {
+      console.error(msg);
+      if (D.loader) D.loader.classList.add('hidden');
+      if (D.fatalOverlay && D.fatalMsg) { D.fatalMsg.textContent = msg; D.fatalOverlay.classList.add('active'); }
+    }
+    function showLoaderError(msg) {
+      console.error(msg);
+      if (D.loaderError) { D.loaderError.textContent = msg; D.loaderError.style.display = 'block'; }
+    }
+    window.addEventListener('error', (e) => showFatal(`运行时错误: ${e.message} (${e.filename}:${e.lineno})`));
+    window.addEventListener('unhandledrejection', (e) => showFatal(`异步失败: ${e.reason?.message || e.reason || '未知 Promise 拒绝'}`));
+    setTimeout(() => { if (D.loader && !D.loader.classList.contains('hidden')) { D.loader.classList.add('hidden'); showLoaderError('⚠️ 初始化超时，请检查网络'); } }, 10000);
+
+    const degToRad = d => d * Math.PI / 180;
+    const radToDeg = r => r * 180 / Math.PI;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const fmt = v => (typeof v === 'number' ? v.toFixed(2) : '0.00');
+    const fmt3 = v => (typeof v === 'number' ? v.toFixed(3) : '0.000');
+    const now = () => new Date().toLocaleTimeString('zh-CN', { hour12: false });
+
+    function addLog(msg, color = '#94a3b8', type = 'INFO') {
+      const time = now();
+      if (!D.logArea) { console.log(`[${time}] [${type}] ${msg}`); return; }
+      const e = document.createElement('div'); e.className = 'log-entry';
+      e.innerHTML = `<span class="log-time">[${time}]</span><span class="log-type">${type.padEnd(5)}</span><span class="log-msg" style="color:${color}">${msg}</span>`;
+      D.logArea.prepend(e);
+      if (D.logArea.children.length > 80) D.logArea.removeChild(D.logArea.lastChild);
+    }
+
+    function setTaskStatus(text, mode = 'normal') {
+      if (D.taskLabel) D.taskLabel.textContent = text;
+      if (D.statusDot) { D.statusDot.className = 'status-dot'; if (mode === 'warn') D.statusDot.classList.add('warn'); else if (mode === 'danger') D.statusDot.classList.add('danger'); }
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(Math.floor(sec % 60)).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function getTitle(score) {
+      for (let i = TITLES.length - 1; i >= 0; i--) {
+        if (score >= TITLES[i].min) return TITLES[i];
+      }
+      return TITLES[0];
+    }
+
+    function updateBadge(score) {
+      const t = getTitle(score);
+      if (D.badgeText) D.badgeText.textContent = t.name;
+      if (D.badgeIcon) D.badgeIcon.textContent = t.icon;
+    }
+
+    // =====================================================================
+    //  FK / IK
+    // =====================================================================
+    function computeForwardKinematics(angles) {
+      const result = { tcp: new THREE.Vector3(), joints: [] };
+      let matrix = new THREE.Matrix4().makeTranslation(0, CONFIG.baseHeight, 0);
+      for (let i = 0; i < CONFIG.links.length; i++) {
+        const link = CONFIG.links[i];
+        const angleDeg = (angles && angles[link.name] !== undefined) ? angles[link.name] : link.default;
+        const angleRad = degToRad(angleDeg);
+        matrix.multiply(new THREE.Matrix4().makeTranslation(link.offset.x, link.offset.y, link.offset.z));
+        const jointPos = new THREE.Vector3().setFromMatrixPosition(matrix);
+        const rot = (link.axis === 'y') ? new THREE.Matrix4().makeRotationY(angleRad) : new THREE.Matrix4().makeRotationZ(angleRad);
+        matrix.multiply(rot);
+        const axisLocal = link.axis === 'y' ? new THREE.Vector3(0,1,0) : new THREE.Vector3(0,0,1);
+        const axisWorld = axisLocal.clone().applyMatrix4(new THREE.Matrix4().extractRotation(matrix)).normalize();
+        result.joints.push({ name: link.name, pos: jointPos, axis: axisWorld, angleLimit: { min: link.min, max: link.max }, currentAngle: angleDeg });
+      }
+      matrix.multiply(new THREE.Matrix4().makeTranslation(CONFIG.tcpOffset.x, CONFIG.tcpOffset.y, CONFIG.tcpOffset.z));
+      result.tcp = new THREE.Vector3().setFromMatrixPosition(matrix);
+      return result;
+    }
+
+    function solveIK_CCD(targetPos, maxIter = 150, threshold = 0.08) {
+      let angles = {};
+      for (const link of CONFIG.links) {
+        const grp = STATE.jointGroups[link.name];
+        if (grp) angles[link.name] = radToDeg((link.axis === 'y') ? grp.rotation.y : grp.rotation.z);
+        else angles[link.name] = link.default;
+      }
+      for (let iter = 0; iter < maxIter; iter++) {
+        let fk = computeForwardKinematics(angles);
+        if (fk.tcp.distanceTo(targetPos) < threshold) { STATE.ikSuccessCount++; STATE.ikTotalCount++; return angles; }
+        for (let i = fk.joints.length - 1; i >= 0; i--) {
+          const joint = fk.joints[i], link = CONFIG.links[i];
+          const toEnd = new THREE.Vector3().subVectors(fk.tcp, joint.pos);
+          const toTarget = new THREE.Vector3().subVectors(targetPos, joint.pos);
+          if (toEnd.lengthSq() < 0.0001) continue;
+          const axis = joint.axis.clone().normalize();
+          const endProj = toEnd.clone().sub(axis.clone().multiplyScalar(toEnd.dot(axis)));
+          const tgtProj = toTarget.clone().sub(axis.clone().multiplyScalar(toTarget.dot(axis)));
+          if (endProj.lengthSq() < 0.0001 || tgtProj.lengthSq() < 0.0001) continue;
+          endProj.normalize(); tgtProj.normalize();
+          let delta = Math.acos(clamp(endProj.dot(tgtProj), -1, 1));
+          if (new THREE.Vector3().crossVectors(endProj, tgtProj).dot(axis) < 0) delta = -delta;
+          delta = clamp(delta, -0.35, 0.35);
+          angles[link.name] = clamp(angles[link.name] + radToDeg(delta), link.min, link.max);
+          fk = computeForwardKinematics(angles);
+        }
+      }
+      const finalFK = computeForwardKinematics(angles);
+      STATE.ikTotalCount++;
+      if (finalFK.tcp.distanceTo(targetPos) < 0.6) { STATE.ikSuccessCount++; return angles; }
+      return null;
+    }
+
+    function solveIK(targetPos, preferredJ5 = -45) {
+      let result = solveIK_CCD(targetPos, 120, 0.12);
+      if (!result) result = solveIK_CCD(targetPos, 200, 0.25);
+      if (!result) { const lifted = targetPos.clone().add(new THREE.Vector3(0,2.0,0)); result = solveIK_CCD(lifted, 150, 0.3); }
+      if (!result) { const lowered = targetPos.clone().add(new THREE.Vector3(0,-1.2,0)); result = solveIK_CCD(lowered, 150, 0.3); }
+      if (!result) { const side = targetPos.clone().add(new THREE.Vector3(0,0.5,0)); result = solveIK_CCD(side, 180, 0.4); }
+      if (result && preferredJ5 !== undefined) result.J5 = clamp(preferredJ5, CONFIG.links[4].min, CONFIG.links[4].max);
+      return result;
+    }
+
+    function setJointAngle(id, deg, syncTarget = true) {
+      const link = CONFIG.links.find(l => l.name === id);
+      if (!link) return;
+      const clamped = clamp(deg, link.min, link.max);
+      STATE.jointAngles[id] = clamped;
+      if (syncTarget) STATE.targetJointAngles[id] = clamped;
+      const grp = STATE.jointGroups[id];
+      if (grp) { if (link.axis === 'y') grp.rotation.y = degToRad(clamped); else grp.rotation.z = degToRad(clamped); }
+      if (D.jointSliders[id]) D.jointSliders[id].value = clamped;
+      if (D.jointDisplays[id]) {
+        const txt = Math.round(clamped) + '°';
+        if (D.jointDisplays[id].textContent !== txt) D.jointDisplays[id].textContent = txt;
+      }
+      if (D.jointGauges[id]) {
+        const pct = ((clamped - link.min) / (link.max - link.min) * 100).toFixed(1) + '%';
+        if (D.jointGauges[id].style.width !== pct) D.jointGauges[id].style.width = pct;
+      }
+    }
+
+    function getCurrentAngles() {
+      return { ...STATE.jointAngles };
+    }
+
+    function setAllAngles(ang) { for (const [id, val] of Object.entries(ang)) if (typeof val === 'number') setJointAngle(id, val, true); }
+
+    function setClaw(pct) {
+      const v = clamp(pct, 0, 100);
+      STATE.clawPct = v;
+      const rounded = Math.round(v);
+      if (D.sClaw) D.sClaw.value = v;
+      if (D.vClaw) {
+        const txt = rounded + '%';
+        if (D.vClaw.textContent !== txt) D.vClaw.textContent = txt;
+      }
+      const maxGap = 0.85, minGap = 0.55;
+      const gap = maxGap - (v / 100) * (maxGap - minGap);
+      if (STATE.clawLeftGrp) STATE.clawLeftGrp.position.x = gap;
+      if (STATE.clawRightGrp) STATE.clawRightGrp.position.x = -gap;
+      return rounded;
+    }
+
+    function getClawOpenPercent() { return STATE.clawPct; }
+
+    function animJoints(targetAngles, duration) {
+      return new Promise(resolve => {
+        if (STATE.estop) return resolve();
+        const start = getCurrentAngles(); const data = { ...start };
+        new TWEEN.Tween(data).to(targetAngles, duration).easing(TWEEN.Easing.Cubic.InOut)
+          .onUpdate(() => { if (!STATE.estop) setAllAngles(data); })
+          .onComplete(() => resolve()).start();
+      });
+    }
+
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+
+    // =====================================================================
+    //  物料系统
+    // =====================================================================
+    function createMaterial(type, x, z, colorHex) {
+      const colors = [0xff6b6b, 0xff922b, 0xfcc419, 0x51cf66, 0x339af0, 0xcc5de8, 0xff4757];
+      const col = colorHex || colors[Math.floor(Math.random() * colors.length)];
+      let mesh;
+      if (type === 'box') {
+        const geo = new THREE.BoxGeometry(CONFIG.boxSize.x, CONFIG.boxSize.y, CONFIG.boxSize.z);
+        const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.25, metalness: 0.35, emissive: new THREE.Color(col).multiplyScalar(0.12), emissiveIntensity: 0.4 });
+        mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, CONFIG.boxSize.y / 2 + 0.02, z);
+      } else {
+        const geo = new THREE.SphereGeometry(CONFIG.sphereRadius, 24, 24);
+        const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.2, metalness: 0.4, emissive: new THREE.Color(col).multiplyScalar(0.12), emissiveIntensity: 0.4 });
+        mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, CONFIG.sphereRadius + 0.02, z);
+      }
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      mesh.userData = { type: type, onTray: null, originalColor: col };
+      STATE.scene.add(mesh);
+      STATE.materials.push(mesh);
+      updateCounts();
+      addLog(`📦 ${type==='box'?'方形':'球形'}物料生成 @ (${fmt(x)}, ${fmt(z)})`, type==='box'?'#3b82f6':'#f59e0b', 'SPAWN');
+      return mesh;
+    }
+
+    function getSafeSpawnPos() {
+      for (let attempt = 0; attempt < 50; attempt++) {
+        const angle = Math.random() * Math.PI * 2;
+        const r = CONFIG.reachMin + Math.random() * (CONFIG.reachMax - CONFIG.reachMin);
+        const x = Math.sin(angle) * r, z = Math.cos(angle) * r;
+        const dSq = Math.hypot(x - CONFIG.traySquarePos.x, z - CONFIG.traySquarePos.z);
+        const dCi = Math.hypot(x - CONFIG.trayCirclePos.x, z - CONFIG.trayCirclePos.z);
+        if (dSq > 4.0 && dCi > 4.0) return { x, z };
+      }
+      return { x: 6, z: 6 };
+    }
+
+    function spawnRandomMaterial(type) {
+      const t = type || (Math.random() > 0.5 ? 'box' : 'sphere');
+      const pos = getSafeSpawnPos();
+      return createMaterial(t, pos.x, pos.z);
+    }
+
+    function clearAllMaterials() {
+      STATE.materials.forEach(m => STATE.scene.remove(m));
+      STATE.materials = [];
+      if (STATE.isHolding && STATE.heldMat) {
+        STATE.gripperGrp.remove(STATE.heldMat);
+        STATE.heldMat = null; STATE.isHolding = false;
+      }
+      setClaw(0);
+      updateCounts(); updateLoadDisplay();
+    }
+
+    function clearTrayArea() {
+      const toRemove = STATE.materials.filter(b => {
+        const dx1 = b.position.x - CONFIG.traySquarePos.x, dz1 = b.position.z - CONFIG.traySquarePos.z;
+        const dx2 = b.position.x - CONFIG.trayCirclePos.x, dz2 = b.position.z - CONFIG.trayCirclePos.z;
+        return Math.hypot(dx1,dz1) < 4.5 || Math.hypot(dx2,dz2) < 4.5;
+      });
+      toRemove.forEach(b => { STATE.scene.remove(b); STATE.materials = STATE.materials.filter(bb => bb !== b); });
+      addLog(`🧹 托盘区清空，移除 ${toRemove.length} 个物料`, '#ef4444', 'CLEAR');
+      updateCounts();
+    }
+
+    function resetScene() {
+      clearAllMaterials();
+      addLog('🔄 场景重置', '#94a3b8', 'RESET');
+    }
+
+    function updateCounts() {
+      if (D.telRemaining) D.telRemaining.textContent = STATE.materials.length;
+      const trayed = STATE.materials.filter(m => m.userData.onTray !== null).length;
+      if (D.telTrayed) D.telTrayed.textContent = trayed;
+      if (STATE.timer.active && D.hudLeft) D.hudLeft.textContent = STATE.materials.filter(m => m.userData.onTray === null).length;
+    }
+
+    function updateLoadDisplay() {
+      if (!D.telLoad) return;
+      if (STATE.isHolding) { D.telLoad.textContent = 'LOADED'; D.telLoad.style.color = '#00ffbd'; }
+      else { D.telLoad.textContent = 'EMPTY'; D.telLoad.style.color = '#ffb444'; }
+    }
+
+    function updateIKRate() {
+      if (STATE.ikTotalCount === 0 || !D.telIkRate) return;
+      const rate = Math.round((STATE.ikSuccessCount / STATE.ikTotalCount) * 100);
+      D.telIkRate.textContent = rate + '%';
+      if (D.ikProgress) { D.ikProgress.style.width = rate + '%'; D.ikProgress.style.background = rate > 90 ? 'linear-gradient(90deg, var(--accent), var(--info))' : rate > 70 ? 'linear-gradient(90deg, var(--warning), var(--danger))' : 'linear-gradient(90deg, var(--danger), #ff0000)'; }
+    }
+
+    // =====================================================================
+    //  抓取与放置（核心：直接挂载 + 强制托盘写入）
+    // =====================================================================
+    function directGrab(mat) {
+      if (STATE.isHolding || !mat) return false;
+      STATE.isHolding = true; STATE.heldMat = mat;
+      STATE.scene.remove(mat); STATE.gripperGrp.add(mat);
+      mat.position.set(0, 0.9, 0); mat.rotation.set(0, 0, 0);
+      mat.material.emissiveIntensity = 0.8;
+      updateLoadDisplay();
+      addLog(`✅ 直接挂载 ${mat.userData.type}`, '#00ffbd', 'GRAB');
+      return true;
+    }
+
+    const _tmpTcpWorld = new THREE.Vector3();
+    const _tmpMatCenter = new THREE.Vector3();
+    function tryGrabNear(silent = false) {
+      if (STATE.isHolding) return false;
+      if (STATE.tcpMarker) {
+        STATE.tcpMarker.getWorldPosition(_tmpTcpWorld);
+      } else {
+        _tmpTcpWorld.copy(computeForwardKinematics(getCurrentAngles()).tcp);
+      }
+      let nearest = null, minDist = Infinity;
+      for (const mat of STATE.materials) {
+        if (mat.userData.onTray !== null) continue;
+        _tmpMatCenter.copy(mat.position);
+        _tmpMatCenter.y += (mat.userData.type === 'box') ? CONFIG.boxSize.y / 2 : CONFIG.sphereRadius;
+        const d = _tmpTcpWorld.distanceTo(_tmpMatCenter);
+        if (d < minDist) { minDist = d; nearest = mat; }
+      }
+      if (nearest && minDist < CONFIG.grabDist + 0.3) {
+        directGrab(nearest);
+        return true;
+      }
+      if (!silent) {
+        addLog(`❌ 抓取失败: 距离过远 ${fmt(minDist)}`, '#ef4444', 'ERROR');
+      }
+      return false;
+    }
+
+    // 强制放置到对应托盘（根据物料类型）
+    function forcePlaceToTray() {
+      const mat = STATE.heldMat;
+      if (!mat) return false;
+      const isBox = mat.userData.type === 'box';
+      const targetPos = isBox ? CONFIG.traySquarePos : CONFIG.trayCirclePos;
+      STATE.gripperGrp.remove(mat); STATE.scene.add(mat);
+      const offX = (Math.random() - 0.5) * 2.0, offZ = (Math.random() - 0.5) * 2.0;
+      mat.position.set(targetPos.x + offX, (isBox ? CONFIG.boxSize.y / 2 : CONFIG.sphereRadius) + 0.05, targetPos.z + offZ);
+      mat.rotation.set(0, Math.random() * Math.PI * 2, 0);
+      mat.material.emissiveIntensity = 0.15;
+      mat.userData.onTray = isBox ? 'square' : 'circle';
+      STATE.isHolding = false; STATE.heldMat = null;
+      updateLoadDisplay(); updateCounts();
+      // 计时模式计分
+      if (STATE.timer.active) {
+        STATE.timer.score++;
+        if (D.hudScore) D.hudScore.textContent = STATE.timer.score;
+        updateBadge(STATE.timer.score);
+      }
+      addLog(`🔓 ${isBox?'方形':'球形'}物料已精确入对应托盘`, isBox?'#3b9eff':'#ff922b', 'TRAY');
+      return true;
+    }
+
+    // 手动释放：如果在对应托盘上方则放入，否则放回地面
+    function manualRelease() {
+      if (!STATE.isHolding || !STATE.heldMat) { addLog('⚠️ 未持有物料', '#f59e0b', 'WARN'); return false; }
+      const mat = STATE.heldMat;
+      const isBox = mat.userData.type === 'box';
+      const tcp = new THREE.Vector3(); STATE.tcpMarker.getWorldPosition(tcp);
+      const targetPos = isBox ? CONFIG.traySquarePos : CONFIG.trayCirclePos;
+      const distToTarget = Math.hypot(tcp.x - targetPos.x, tcp.z - targetPos.z);
+      const heightOK = tcp.y < (targetPos.y + 5.0);
+      if (distToTarget < 4.5 && heightOK) {
+        forcePlaceToTray();
+      } else {
+        STATE.gripperGrp.remove(mat); STATE.scene.add(mat);
+        mat.position.set(tcp.x, (isBox ? CONFIG.boxSize.y / 2 : CONFIG.sphereRadius) + 0.02, tcp.z);
+        mat.rotation.set(0, Math.random() * Math.PI * 2, 0);
+        mat.userData.onTray = null; mat.material.emissiveIntensity = 0.15;
+        STATE.isHolding = false; STATE.heldMat = null;
+        updateLoadDisplay(); updateCounts();
+        addLog(`🔓 物料释放到地面 (${fmt(tcp.x)}, ${fmt(tcp.z)})`, '#94a3b8', 'DROP');
+      }
+      return true;
+    }
+
+    // =====================================================================
+    //  AI 搬运（修复：直接挂载 + 强制托盘放置，确保可达）
+    // =====================================================================
+    async function transportMaterialAI(mat) {
+      if (!STATE.materials.includes(mat)) throw new Error('物料已不存在');
+      if (mat.userData.onTray !== null) throw new Error('物料已在托盘上');
+      const isBox = mat.userData.type === 'box';
+      const matPos = mat.position.clone();
+      matPos.y += (isBox ? CONFIG.boxSize.y / 2 : CONFIG.sphereRadius);
+      addLog(`🎯 AI 搬运 ${mat.userData.type} 目标(${fmt(matPos.x)}, ${fmt(matPos.y)}, ${fmt(matPos.z)})`, '#3b82f6', 'AI');
+
+      await setClaw(100); if (D.sClaw) D.sClaw.value = 100;
+      await wait(500);
+
+      // 阶段1：物料上空
+      const abovePos = matPos.clone().add(new THREE.Vector3(0, 4.5, 0));
+      let ik = solveIK(abovePos, -50);
+      if (!ik) { abovePos.y += 1.5; ik = solveIK(abovePos, -50); }
+      if (!ik) throw new Error('无法到达物料上空');
+      setTaskStatus(`AI: 接近 ${mat.userData.type} 上空`, 'warn');
+      showTargetMarker(abovePos);
+      await animJoints(ik, 1400); await wait(150);
+
+      // 阶段2：下降并直接挂载（不做距离校验）
+      const grabPos = matPos.clone().add(new THREE.Vector3(0, 0.25, 0));
+      ik = solveIK(grabPos, -75);
+      if (!ik) throw new Error('抓取点不可达');
+      setTaskStatus('AI: 下降抓取', 'warn');
+      showTargetMarker(grabPos);
+      await animJoints(ik, 900, STATE.player);
+      await setClaw(0); if (D.sClaw) D.sClaw.value = 0;
+      await wait(700);
+
+      // 核心：直接挂载，因为IK已精确到达
+      directGrab(mat);
+
+      // 阶段3：提升
+      const liftPos = matPos.clone().add(new THREE.Vector3(0, 7.0, 0));
+      ik = solveIK(liftPos, -40);
+      if (ik) { setTaskStatus('AI: 提升避障', 'warn'); await animJoints(ik, 1000); }
+
+      // 阶段4：移动到托盘上空（目标托盘根据物料类型）
+      const targetTrayPos = isBox ? CONFIG.traySquarePos : CONFIG.trayCirclePos;
+      const trayAbove = targetTrayPos.clone().add(new THREE.Vector3(0, 4.2, 0));
+      ik = solveIK(trayAbove, -50);
+      if (!ik) { trayAbove.y += 2.0; ik = solveIK(trayAbove, -50); }
+      if (!ik) {
+        // 如果还是不可达，尝试更高的点
+        trayAbove.y += 2.0; ik = solveIK(trayAbove, -50);
+      }
+      if (!ik) {
+        addLog('⚠️ 托盘路径不可达，回退到原位', '#f59e0b', 'WARN');
+        const fallback = matPos.clone().add(new THREE.Vector3(0, 0.5, 0));
+        const fik = solveIK(fallback, -50);
+        if (fik) await animJoints(fik, 1000);
+        if (STATE.isHolding && STATE.heldMat) {
+          const held = STATE.heldMat; STATE.gripperGrp.remove(held); STATE.scene.add(held);
+          held.position.copy(matPos); held.position.y = (isBox ? CONFIG.boxSize.y / 2 : CONFIG.sphereRadius) + 0.02;
+          held.rotation.set(0, Math.random() * Math.PI * 2, 0); held.material.emissiveIntensity = 0.15;
+          held.userData.onTray = null; STATE.isHolding = false; STATE.heldMat = null; updateLoadDisplay();
+        }
+        await setClaw(100);
+        throw new Error('托盘不可达，已放回原地');
+      }
+      setTaskStatus(`AI: 转运至${isBox?'方形':'圆形'}托盘`, 'warn');
+      showTargetMarker(trayAbove);
+      await animJoints(ik, 1600); await wait(150);
+
+      // 阶段5：下降放置
+      const dropPos = targetTrayPos.clone().add(new THREE.Vector3(0, (isBox ? CONFIG.boxSize.y / 2 : CONFIG.sphereRadius) + 0.3, 0));
+      ik = solveIK(dropPos, -78);
+      if (ik) { setTaskStatus('AI: 精确放置', 'warn'); showTargetMarker(dropPos); await animJoints(ik, 800); }
+
+      // 微张夹爪后强制放入对应托盘
+      await setClaw(70); await wait(400); await wait(150);
+      forcePlaceToTray();
+      await setClaw(100); if (D.sClaw) D.sClaw.value = 100;
+      await wait(400); await wait(100);
+
+      // 阶段6：抬升离开
+      const leavePos = targetTrayPos.clone().add(new THREE.Vector3(0, 5.5, 0));
+      ik = solveIK(leavePos, -45);
+      if (ik) await animJoints(ik, 700);
+      hideTargetMarker();
+      addLog('✅ AI 单件搬运闭环完成', '#10b981', 'AI');
+    }
+
+    async function runAllAI() {
+      if (STATE.aiBusy || STATE.estop) { addLog('系统忙碌或急停中', '#ef4444', 'WARN'); return; }
+      if (STATE.materials.length === 0) { addLog('场景中没有待搬运物料', '#f59e0b', 'WARN'); return; }
+      STATE.aiBusy = true; if (D.btnAll) D.btnAll.disabled = true;
+      let success = 0, fail = 0;
+      const sorted = [...STATE.materials].filter(m => m.userData.onTray === null).sort((a, b) => {
+        const pa = a.position, pb = b.position;
+        return (pa.x*pa.x + pa.z*pa.z) - (pb.x*pb.x + pb.z*pb.z);
+      });
+      for (const mat of sorted) {
+        if (STATE.estop) { addLog('⛔ AI 任务中断', '#ef4444', 'ESTOP'); break; }
+        if (!STATE.materials.includes(mat) || mat.userData.onTray !== null) continue;
+        try { await transportMaterialAI(mat); success++; } catch (err) {
+          fail++; addLog(`❌ ${err.message}`, '#ef4444', 'ERROR');
+          await animJoints({ J1: 0, J2: 0, J3: -42, J4: 0, J5: -35 }, 800);
+        }
+        await wait(300);
+      }
+      await animJoints({ J1: 0, J2: 0, J3: -42, J4: 0, J5: -35 }, 1200);
+      setTaskStatus(`AI 搬运结束 (成功 ${success} / 失败 ${fail})`, 'normal');
+      STATE.aiBusy = false; if (D.btnAll) D.btnAll.disabled = false;
+      updateIKRate();
+    }
+
+    async function runSingleAI() {
+      if (STATE.aiBusy || STATE.estop || STATE.materials.length === 0) return;
+      STATE.aiBusy = true;
+      try {
+        let nearest = null, minDist = Infinity;
+        for (const b of STATE.materials) {
+          if (b.userData.onTray !== null) continue;
+          const d = Math.hypot(b.position.x, b.position.z); if (d < minDist) { minDist = d; nearest = b; }
+        }
+        if (nearest) { await transportMaterialAI(nearest); await animJoints({ J1: 0, J2: 0, J3: -42, J4: 0, J5: -35 }, 1000); }
+      } catch (err) {
+        addLog(`搬运失败: ${err.message}`, '#ef4444', 'ERROR');
+        await animJoints({ J1: 0, J2: 0, J3: -42, J4: 0, J5: -35 }, 800);
+      }
+      STATE.aiBusy = false;
+    }
+
+    async function goHome() {
+      if (STATE.aiBusy) return;
+      setTaskStatus('归零中...', 'warn');
+      await animJoints({ J1: 0, J2: 0, J3: -42, J4: 0, J5: -35 }, 1300);
+      setClaw(0);
+      setTaskStatus('零位就绪', 'normal');
+      addLog('🏠 机械归零完成', '#888888', 'HOME');
+    }
+
+    async function goInspect() {
+      if (STATE.aiBusy) return;
+      await animJoints({ J1: 70, J2: 25, J3: -30, J4: 45, J5: -55 }, 1500);
+      addLog('🔍 巡检姿态已就位', '#3b82f6', 'INSPECT');
+    }
+
+    function estop() {
+      STATE.estop = true; STATE.aiBusy = false; TWEEN.removeAll();
+      setTaskStatus('⛔ 紧急停机', 'danger');
+      addLog('🛑 急停触发', '#ef4444', 'ESTOP');
+      if (D.btnEstop) { D.btnEstop.textContent = '🔁 解除急停'; D.btnEstop.classList.add('btn-warn'); }
+    }
+    function resetEstop() {
+      STATE.estop = false;
+      setTaskStatus('系统就绪', 'normal');
+      addLog('✅ 急停解除', '#fbbf24', 'RESET');
+      if (D.btnEstop) { D.btnEstop.textContent = '🛑 紧急停机'; D.btnEstop.classList.remove('btn-warn'); }
+    }
+
+    // =====================================================================
+    //  计时模式
+    // =====================================================================
+    function startTimerMode() {
+      if (STATE.timer.active) return;
+      // 清场
+      clearAllMaterials();
+      STATE.timer.active = true;
+      STATE.timer.score = 0;
+      STATE.timer.timeLeft = 300;
+      STATE.timer.totalSpawned = 0;
+      if (D.hudScore) D.hudScore.textContent = '0';
+      if (D.hudTime) D.hudTime.textContent = '05:00';
+      if (D.hudLeft) D.hudLeft.textContent = '0';
+      if (D.timerHud) D.timerHud.classList.add('active');
+      if (D.timerOverlay) D.timerOverlay.classList.remove('active');
+      if (D.timerEntryWrap) D.timerEntryWrap.style.display = 'none';
+      updateBadge(0);
+      setTaskStatus('计时赛开始！5分钟倒计时', 'warn');
+      addLog('🏁 计时赛开始！生成混合物料', '#00ffbd', 'TIMER');
+      // 生成初始物料 10个
+      for (let i = 0; i < 5; i++) spawnRandomMaterial('box');
+      for (let i = 0; i < 5; i++) spawnRandomMaterial('sphere');
+      STATE.timer.totalSpawned = 10;
+      // 计时器
+      STATE.timer.timerInterval = setInterval(() => {
+        if (!STATE.timer.active) return;
+        STATE.timer.timeLeft--;
+        if (D.hudTime) D.hudTime.textContent = formatTime(STATE.timer.timeLeft);
+        // 场上少于3个时补充
+        const remaining = STATE.materials.filter(m => m.userData.onTray === null).length;
+        if (remaining < 3 && STATE.timer.totalSpawned < 20) {
+          spawnRandomMaterial();
+          STATE.timer.totalSpawned++;
+        }
+        if (STATE.timer.timeLeft <= 0) endTimerMode();
+      }, 1000);
+    }
+
+    function endTimerMode() {
+      if (!STATE.timer.active) return;
+      STATE.timer.active = false;
+      clearInterval(STATE.timer.timerInterval);
+      if (D.timerHud) D.timerHud.classList.remove('active');
+      const score = STATE.timer.score;
+      const title = getTitle(score);
+      if (D.resultScore) D.resultScore.textContent = score;
+      if (D.resultTitleName) D.resultTitleName.textContent = title.icon + ' ' + title.name;
+      if (D.resultTitleDesc) D.resultTitleDesc.textContent = title.desc;
+      if (D.resultSub) D.resultSub.textContent = score > 0 ? `太棒了！5分钟内正确放置 ${score} 个物料` : '时间到！再接再厉';
+      if (D.resultOverlay) D.resultOverlay.classList.add('active');
+      setTaskStatus(`计时结束！得分 ${score} · ${title.name}`, 'normal');
+      addLog(` 计时结束 得分 ${score} · ${title.name}`, '#00ffbd', 'TIMER');
+    }
+
+    function exitTimerMode() {
+      STATE.timer.active = false;
+      clearInterval(STATE.timer.timerInterval);
+      if (D.timerHud) D.timerHud.classList.remove('active');
+      if (D.resultOverlay) D.resultOverlay.classList.remove('active');
+      if (D.timerEntryWrap) D.timerEntryWrap.style.display = 'block';
+      clearAllMaterials();
+      goHome();
+      // 恢复自由物料
+      setTimeout(() => {
+        createMaterial('box', 7, 6, 0xff6b6b);
+        createMaterial('sphere', -7, -5, 0x339af0);
+        createMaterial('box', 10, -8, 0xfcc419);
+        createMaterial('sphere', -9, 7, 0x51cf66);
+      }, 500);
+      updateBadge(0);
+      setTaskStatus('已返回正常模式', 'normal');
+      addLog('↩️ 已返回正常模式', '#94a3b8', 'MODE');
+    }
+
+    // =====================================================================
+    //  场景构建
+    // =====================================================================
+    function buildScene() {
+      const sc = STATE.scene;
+      sc.background = new THREE.Color(0x020617);
+      sc.fog = new THREE.FogExp2(0x020617, 0.008);
+      const ambient = new THREE.AmbientLight(0x334466, 0.5);
+      const hemi = new THREE.HemisphereLight(0x8899cc, 0x0a111a, 0.4);
+      sc.add(ambient, hemi);
+      const sun = new THREE.SpotLight(0xffffff, 2000, 150, 0.5, 0.4, 1.5);
+      sun.position.set(30, 55, 30); sun.castShadow = true;
+      sun.shadow.mapSize.set(CONFIG.shadowMapSize, CONFIG.shadowMapSize);
+      sun.shadow.camera.near = 1; sun.shadow.camera.far = 200;
+      sun.shadow.bias = -0.0005; sun.shadow.radius = 3;
+      sc.add(sun);
+      const accentLight1 = new THREE.PointLight(0x00ffbd, 80, 40);
+      accentLight1.position.set(-15, 12, -15); sc.add(accentLight1);
+      const accentLight2 = new THREE.PointLight(0xff922b, 60, 35);
+      accentLight2.position.set(20, 8, 20); sc.add(accentLight2);
+
+      const groundGeo = new THREE.PlaneGeometry(CONFIG.groundSize, CONFIG.groundSize);
+      const groundMat = new THREE.MeshStandardMaterial({ color: 0x0a111a, roughness: 0.85, metalness: 0.15 });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; sc.add(ground);
+      const grid = new THREE.GridHelper(100, 80, 0x00ffbd, 0x0e1b2a);
+      grid.material.transparent = true; grid.material.opacity = 0.06; sc.add(grid);
+
+      // 方形托盘（青色）
+      const sqGroup = new THREE.Group();
+      sqGroup.position.copy(CONFIG.traySquarePos); sqGroup.position.y = 0.08;
+      const sqBase = new THREE.Mesh(new THREE.BoxGeometry(CONFIG.traySquareSize.x, 0.18, CONFIG.traySquareSize.z), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.8, emissive: 0x00ffbd, emissiveIntensity: 0.06 }));
+      sqBase.receiveShadow = true; sqBase.castShadow = true; sqGroup.add(sqBase);
+      sqGroup.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(CONFIG.traySquareSize.x, 0.18, CONFIG.traySquareSize.z)), new THREE.LineBasicMaterial({ color: 0x00ffbd, transparent: true, opacity: 0.6 })));
+      const sqGrid = new THREE.GridHelper(CONFIG.traySquareSize.x * 0.8, 8, 0x00ffbd, 0x00ffbd);
+      sqGrid.material.transparent = true; sqGrid.material.opacity = 0.12; sqGrid.position.y = 0.12; sqGroup.add(sqGrid);
+      sc.add(sqGroup);
+
+      // 圆形托盘（橙色）
+      const ciGroup = new THREE.Group();
+      ciGroup.position.copy(CONFIG.trayCirclePos); ciGroup.position.y = 0.08;
+      ciGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(CONFIG.trayCircleRadius, CONFIG.trayCircleRadius + 0.15, 0.18, 64), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.8, emissive: 0xff922b, emissiveIntensity: 0.06 })));
+      const ciRing = new THREE.Mesh(new THREE.TorusGeometry(CONFIG.trayCircleRadius + 0.05, 0.06, 12, 64), new THREE.MeshStandardMaterial({ color: 0xff922b, emissive: 0xff922b, emissiveIntensity: 0.6, roughness: 0.2, metalness: 0.9 }));
+      ciRing.rotation.x = -Math.PI / 2; ciRing.position.y = 0.12; ciGroup.add(ciRing);
+      const ciGrid = new THREE.GridHelper(CONFIG.trayCircleRadius * 1.6, 8, 0xff922b, 0xff922b);
+      ciGrid.material.transparent = true; ciGrid.material.opacity = 0.12; ciGrid.position.y = 0.12; ciGroup.add(ciGrid);
+      sc.add(ciGroup);
+
+      buildParticles(sc);
+    }
+
+    function buildParticles(sc) {
+      const count = 400;
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(count * 3);
+      const sizes = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        pos[i*3] = (Math.random() - 0.5) * 80;
+        pos[i*3+1] = Math.random() * 40;
+        pos[i*3+2] = (Math.random() - 0.5) * 80;
+        sizes[i] = Math.random() * 0.15;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+      const mat = new THREE.PointsMaterial({ color: 0x00ffbd, size: 0.12, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false });
+      STATE.particles = new THREE.Points(geo, mat);
+      sc.add(STATE.particles);
+    }
+
+    // =====================================================================
+    //  机械臂模型
+    // =====================================================================
+    function buildRobot() {
+      const sc = STATE.scene;
+      const matDarkSteel = new THREE.MeshStandardMaterial({ color: 0x1a2332, metalness: 0.95, roughness: 0.18 });
+      const matOrangeArmor = new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.65, roughness: 0.25, emissive: 0xf97316, emissiveIntensity: 0.08 });
+      const matSilver = new THREE.MeshStandardMaterial({ color: 0xc0c5ce, metalness: 0.9, roughness: 0.15 });
+      const matJointGlow = new THREE.MeshStandardMaterial({ color: 0x00ffbd, emissive: 0x00ffbd, emissiveIntensity: 0.35, metalness: 0.8, roughness: 0.2 });
+      const matHydraulic = new THREE.MeshStandardMaterial({ color: 0x2d3748, metalness: 0.7, roughness: 0.35 });
+
+      const baseGroup = new THREE.Group(); sc.add(baseGroup);
+      const baseBottom = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 0.4, 64), matDarkSteel);
+      baseBottom.position.y = 0.2; baseBottom.castShadow = true; baseBottom.receiveShadow = true; baseGroup.add(baseBottom);
+      const baseMid = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.0, 0.5, 48), matDarkSteel);
+      baseMid.position.y = 0.65; baseMid.castShadow = true; baseGroup.add(baseMid);
+      const baseRing = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.08, 12, 64), matJointGlow);
+      baseRing.rotation.x = -Math.PI / 2; baseRing.position.y = 0.92; baseGroup.add(baseRing);
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.15, 8), matSilver);
+        bolt.position.set(Math.cos(angle) * 3.0, 0.35, Math.sin(angle) * 3.0);
+        baseGroup.add(bolt);
+      }
+
+      const j1Grp = new THREE.Group(); j1Grp.position.y = 1.5; baseGroup.add(j1Grp); STATE.jointGroups.J1 = j1Grp;
+      const j1Sphere = new THREE.Mesh(new THREE.SphereGeometry(CONFIG.links[0].jointRadius, 32, 32), matDarkSteel);
+      j1Sphere.castShadow = true; j1Grp.add(j1Sphere);
+      const j1Ring = new THREE.Mesh(new THREE.TorusGeometry(CONFIG.links[0].jointRadius + 0.05, 0.06, 12, 48), matJointGlow);
+      j1Ring.rotation.x = Math.PI / 2; j1Grp.add(j1Ring);
+      const j1Neck = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.75, 0.7, 24), matDarkSteel);
+      j1Neck.position.y = 0.35; j1Neck.castShadow = true; j1Grp.add(j1Neck);
+
+      const j2Grp = new THREE.Group(); j2Grp.position.y = 0.7; j1Grp.add(j2Grp); STATE.jointGroups.J2 = j2Grp;
+      const j2Sphere = new THREE.Mesh(new THREE.SphereGeometry(CONFIG.links[1].jointRadius, 32, 32), matOrangeArmor);
+      j2Sphere.castShadow = true; j2Grp.add(j2Sphere);
+      const hydraGeo = new THREE.CylinderGeometry(0.08, 0.08, 2.8, 8);
+      const hydraLLower = new THREE.Mesh(hydraGeo, matHydraulic);
+      hydraLLower.position.set(0.95, -0.6, 0); hydraLLower.rotation.z = 0.25; hydraLLower.castShadow = true; j2Grp.add(hydraLLower);
+      const hydraRLower = new THREE.Mesh(hydraGeo, matHydraulic);
+      hydraRLower.position.set(-0.95, -0.6, 0); hydraRLower.rotation.z = -0.25; hydraRLower.castShadow = true; j2Grp.add(hydraRLower);
+      const capGeo = new THREE.SphereGeometry(0.14, 12, 12);
+      j2Grp.add((() => { const m = new THREE.Mesh(capGeo, matDarkSteel); m.position.set(1.15, -1.9, 0); return m; })());
+      j2Grp.add((() => { const m = new THREE.Mesh(capGeo, matDarkSteel); m.position.set(-1.15, -1.9, 0); return m; })());
+
+      const upperArmLen = 7.2, upperArmRadius = 0.62;
+      const uaLower = new THREE.Mesh(new THREE.CylinderGeometry(upperArmRadius * 0.95, upperArmRadius, upperArmLen * 0.5, 24), matOrangeArmor);
+      uaLower.position.y = upperArmLen * 0.25; uaLower.castShadow = true; j2Grp.add(uaLower);
+      const uaMidSphere = new THREE.Mesh(new THREE.SphereGeometry(upperArmRadius * 1.15, 24, 24), matDarkSteel);
+      uaMidSphere.position.y = upperArmLen * 0.5; j2Grp.add(uaMidSphere);
+      const uaUpper = new THREE.Mesh(new THREE.CylinderGeometry(upperArmRadius * 0.85, upperArmRadius * 0.95, upperArmLen * 0.5, 24), matOrangeArmor);
+      uaUpper.position.y = upperArmLen * 0.75; uaUpper.castShadow = true; j2Grp.add(uaUpper);
+      const plateGeo = new THREE.BoxGeometry(0.15, 1.8, 0.4);
+      for (let side of [-1, 1]) { const plate = new THREE.Mesh(plateGeo, matDarkSteel); plate.position.set(side * (upperArmRadius + 0.1), upperArmLen * 0.5, 0); j2Grp.add(plate); }
+
+      const hydraUpperGeo = new THREE.CylinderGeometry(0.07, 0.07, 2.6, 8);
+      const hydraLUpper = new THREE.Mesh(hydraUpperGeo, matHydraulic);
+      hydraLUpper.position.set(0.9, upperArmLen - 1.2, 0); hydraLUpper.rotation.z = -0.3; hydraLUpper.castShadow = true; j2Grp.add(hydraLUpper);
+      const hydraRUpper = new THREE.Mesh(hydraUpperGeo, matHydraulic);
+      hydraRUpper.position.set(-0.9, upperArmLen - 1.2, 0); hydraRUpper.rotation.z = 0.3; hydraRUpper.castShadow = true; j2Grp.add(hydraRUpper);
+      j2Grp.add((() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), matDarkSteel); m.position.set(1.05, upperArmLen - 0.2, 0); return m; })());
+      j2Grp.add((() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), matDarkSteel); m.position.set(-1.05, upperArmLen - 0.2, 0); return m; })());
+
+      const j3Grp = new THREE.Group(); j3Grp.position.y = upperArmLen; j2Grp.add(j3Grp); STATE.jointGroups.J3 = j3Grp;
+      const j3Sphere = new THREE.Mesh(new THREE.SphereGeometry(CONFIG.links[2].jointRadius, 32, 32), matOrangeArmor);
+      j3Sphere.castShadow = true; j3Grp.add(j3Sphere);
+      const j3Ring = new THREE.Mesh(new THREE.TorusGeometry(CONFIG.links[2].jointRadius + 0.04, 0.05, 10, 40), matJointGlow);
+      j3Ring.rotation.x = Math.PI / 2; j3Grp.add(j3Ring);
+      const forearmLen = 6.2, forearmRadius = 0.52;
+      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(forearmRadius * 0.88, forearmRadius, forearmLen, 20), matOrangeArmor);
+      forearm.position.y = forearmLen * 0.5; forearm.castShadow = true; j3Grp.add(forearm);
+      const ribGeo = new THREE.BoxGeometry(0.12, 4.0, 0.3);
+      for (let side of [-1, 1]) { const rib = new THREE.Mesh(ribGeo, matDarkSteel); rib.position.set(side * (forearmRadius + 0.08), forearmLen * 0.45, 0); j3Grp.add(rib); }
+
+      const j4Grp = new THREE.Group(); j4Grp.position.y = forearmLen; j3Grp.add(j4Grp); STATE.jointGroups.J4 = j4Grp;
+      const j4Sphere = new THREE.Mesh(new THREE.SphereGeometry(CONFIG.links[3].jointRadius, 28, 28), matSilver);
+      j4Sphere.castShadow = true; j4Grp.add(j4Sphere);
+      const wristLen = 1.2;
+      const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, wristLen, 16), matSilver);
+      wrist.position.y = wristLen * 0.5; wrist.castShadow = true; j4Grp.add(wrist);
+      const sensorMat = new THREE.MeshStandardMaterial({ color: 0x00ffbd, emissive: 0x00ffbd, emissiveIntensity: 0.8 });
+      const sensor = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.15, 0.5), sensorMat);
+      sensor.position.set(0, wristLen * 0.6, 0.35); j4Grp.add(sensor);
+
+      const j5Grp = new THREE.Group(); j5Grp.position.y = wristLen; j4Grp.add(j5Grp); STATE.jointGroups.J5 = j5Grp;
+      const j5Sphere = new THREE.Mesh(new THREE.SphereGeometry(CONFIG.links[4].jointRadius, 24, 24), matSilver);
+      j5Sphere.castShadow = true; j5Grp.add(j5Sphere);
+
+      const gripperGrp = new THREE.Group(); gripperGrp.position.y = 0.45; j5Grp.add(gripperGrp); STATE.gripperGrp = gripperGrp;
+      const gripperBase = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.55, 0.5, 20), matDarkSteel);
+      gripperBase.position.y = 0.25; gripperBase.castShadow = true; gripperGrp.add(gripperBase);
+
+      const clawLeftGrp = new THREE.Group(); clawLeftGrp.position.x = 0; gripperGrp.add(clawLeftGrp); STATE.clawLeftGrp = clawLeftGrp;
+      const clawLeftBase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.0, 0.45), matSilver);
+      clawLeftBase.position.y = 0.7; clawLeftBase.castShadow = true; clawLeftGrp.add(clawLeftBase);
+      const clawLeftTip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.35, 0.55), matSilver);
+      clawLeftTip.position.set(-0.06, 1.35, 0.05); clawLeftTip.castShadow = true; clawLeftGrp.add(clawLeftTip);
+      const tipGlowL = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), sensorMat);
+      tipGlowL.position.set(-0.1, 1.2, 0.22); clawLeftGrp.add(tipGlowL);
+
+      const clawRightGrp = new THREE.Group(); clawRightGrp.position.x = 0; gripperGrp.add(clawRightGrp); STATE.clawRightGrp = clawRightGrp;
+      const clawRightBase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.0, 0.45), matSilver);
+      clawRightBase.position.y = 0.7; clawRightBase.castShadow = true; clawRightGrp.add(clawRightBase);
+      const clawRightTip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.35, 0.55), matSilver);
+      clawRightTip.position.set(0.06, 1.35, 0.05); clawRightTip.castShadow = true; clawRightGrp.add(clawRightTip);
+      const tipGlowR = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), sensorMat);
+      tipGlowR.position.set(0.1, 1.2, 0.22); clawRightGrp.add(tipGlowR);
+
+      const tcpMarker = new THREE.Object3D();
+      tcpMarker.position.copy(CONFIG.tcpOffset);
+      gripperGrp.add(tcpMarker);
+      STATE.tcpMarker = tcpMarker;
+      const tcpVis = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), new THREE.MeshBasicMaterial({ color: 0x00ffbd, transparent: true, opacity: 0.6 }));
+      tcpMarker.add(tcpVis);
+
+      for (const link of CONFIG.links) setJointAngle(link.name, link.default);
+      setClaw(0);
+    }
+
+    const MAX_TRAJ_POINTS = 80;
+    const _trajTmpPos = new THREE.Vector3();
+    function updateTrajectory() {
+      if (!STATE.tcpMarker) return;
+      STATE.tcpMarker.getWorldPosition(_trajTmpPos);
+      STATE.trajectoryPoints.push(_trajTmpPos.clone());
+      if (STATE.trajectoryPoints.length > MAX_TRAJ_POINTS) STATE.trajectoryPoints.shift();
+      if (STATE.trajectoryPoints.length < 2) return;
+      if (!STATE.trajectoryLine) {
+        const positions = new Float32Array(MAX_TRAJ_POINTS * 3);
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const mat = new THREE.LineBasicMaterial({ color: 0x00ffbd, transparent: true, opacity: 0.28 });
+        STATE.trajectoryLine = new THREE.Line(geo, mat);
+        STATE.trajectoryLine.frustumCulled = false;
+        STATE.scene.add(STATE.trajectoryLine);
+      }
+      const posAttr = STATE.trajectoryLine.geometry.attributes.position;
+      const arr = posAttr.array;
+      const len = STATE.trajectoryPoints.length;
+      for (let i = 0; i < len; i++) {
+        const p = STATE.trajectoryPoints[i];
+        arr[i * 3] = p.x;
+        arr[i * 3 + 1] = p.y;
+        arr[i * 3 + 2] = p.z;
+      }
+      posAttr.needsUpdate = true;
+      STATE.trajectoryLine.geometry.setDrawRange(0, len);
+    }
+    function clearTrajectory() {
+      STATE.trajectoryPoints = [];
+      if (STATE.trajectoryLine) STATE.trajectoryLine.geometry.setDrawRange(0, 0);
+    }
+
+    function showTargetMarker(pos) {
+      if (!STATE.targetMarker) {
+        const geo = new THREE.SphereGeometry(0.2, 16, 16);
+        const mat = new THREE.MeshBasicMaterial({ color: 0xff922b, transparent: true, opacity: 0.8 });
+        STATE.targetMarker = new THREE.Mesh(geo, mat);
+        STATE.scene.add(STATE.targetMarker);
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,8,0)]);
+        const lineMat = new THREE.LineBasicMaterial({ color: 0xff922b, transparent: true, opacity: 0.3 });
+        STATE.targetLine = new THREE.Line(lineGeo, lineMat);
+        STATE.targetMarker.add(STATE.targetLine);
+      }
+      STATE.targetMarker.position.copy(pos); STATE.targetMarker.visible = true;
+    }
+    function hideTargetMarker() { if (STATE.targetMarker) STATE.targetMarker.visible = false; }
+
+    // =====================================================================
+    //  UI 初始化
+    // =====================================================================
+    function initUI() {
+      const container = document.getElementById('joint-sliders-container');
+      const keyHints = { 'J1': 'Q/A', 'J2': 'W/S', 'J3': 'E/D', 'J4': 'R/F', 'J5': 'T/G' };
+      for (const link of CONFIG.links) {
+        const row = document.createElement('div'); row.className = 'ctrl-group';
+        const gaugeId = `gauge-${link.name}`;
+        row.innerHTML = `
+          <div class="ctrl-label">
+            <span class="name">${link.name} ${link.name === 'J1' ? '基座旋转' : link.name === 'J2' ? '大臂俯仰' : link.name === 'J3' ? '小臂俯仰' : link.name === 'J4' ? '手腕转向' : '手腕俯仰'}
+              <span class="key-hint">[${keyHints[link.name]}]</span>
+              <span class="joint-gauge"><span class="joint-gauge-fill" id="${gaugeId}" style="width:50%"></span></span>
+            </span>
+            <span class="val" id="val-${link.name}">${link.default}°</span>
+          </div>
+          <input type="range" id="slider-${link.name}" min="${link.min}" max="${link.max}" value="${link.default}" step="0.05">
+        `;
+        container.appendChild(row);
+        D.jointSliders[link.name] = row.querySelector('input');
+        D.jointDisplays[link.name] = row.querySelector('.val');
+        D.jointGauges[link.name] = row.querySelector(`#${gaugeId}`);
+        D.jointSliders[link.name].addEventListener('input', () => { STATE.targetJointAngles[link.name] = parseFloat(D.jointSliders[link.name].value); });
+      }
+
+      D.sClaw = document.getElementById('slider-claw');
+      D.vClaw = document.getElementById('val-claw');
+      D.sClaw.addEventListener('input', () => setClaw(parseFloat(D.sClaw.value)));
+
+      D.telX = document.getElementById('tel-x'); D.telY = document.getElementById('tel-y'); D.telZ = document.getElementById('tel-z');
+      D.telSpeed = document.getElementById('tel-speed'); D.telRadius = document.getElementById('tel-radius'); D.telError = document.getElementById('tel-error');
+      D.telLoad = document.getElementById('tel-load'); D.telRemaining = document.getElementById('tel-remaining'); D.telTrayed = document.getElementById('tel-trayed');
+      D.telIkRate = document.getElementById('tel-ikrate'); D.ikProgress = document.getElementById('ik-progress');
+      D.taskLabel = document.getElementById('task-label'); D.statusDot = document.getElementById('status-dot');
+      D.logArea = document.getElementById('log-area'); D.ikText = document.getElementById('ik-status-text'); D.clock = document.getElementById('clock-display');
+
+      D.btnManualGrab = document.getElementById('btn-manual-grab');
+      D.btnManualRelease = document.getElementById('btn-manual-release');
+      D.btnAll = document.getElementById('btn-ai-all'); D.btnSingle = document.getElementById('btn-ai-single'); D.btnClearTray = document.getElementById('btn-clear-tray');
+      D.btnHome = document.getElementById('btn-home'); D.btnInspect = document.getElementById('btn-inspect');
+      D.btnSpawn = document.getElementById('btn-spawn'); D.btnSpawnMulti = document.getElementById('btn-spawn-multi');
+      D.btnEstop = document.getElementById('btn-estop'); D.btnReset = document.getElementById('btn-reset');
+
+      D.btnManualGrab.onclick = () => { setClaw(0); setTimeout(() => tryGrabNear(false), 300); };
+      D.btnManualRelease.onclick = () => { setClaw(100); setTimeout(() => manualRelease(), 200); };
+      D.btnAll.onclick = runAllAI; D.btnSingle.onclick = runSingleAI; D.btnClearTray.onclick = clearTrayArea;
+      D.btnHome.onclick = goHome; D.btnInspect.onclick = goInspect;
+      D.btnSpawn.onclick = () => spawnRandomMaterial();
+      D.btnSpawnMulti.onclick = () => { for (let i = 0; i < 5; i++) setTimeout(() => spawnRandomMaterial(), i * 150); };
+      D.btnEstop.onclick = () => STATE.estop ? resetEstop() : estop();
+      D.btnReset.onclick = () => { if (STATE.timer.active) exitTimerMode(); else resetScene(); };
+
+      // 称号
+      D.badgeText = document.getElementById('badge-text');
+      D.badgeIcon = document.querySelector('.badge-icon');
+
+      // 计时模式
+      D.timerEntryWrap = document.getElementById('timer-entry-wrap');
+      D.btnTimerEntry = document.getElementById('btn-timer-entry');
+      D.timerOverlay = document.getElementById('timer-overlay');
+      D.timerHud = document.getElementById('timer-hud');
+      D.resultOverlay = document.getElementById('result-overlay');
+      D.hudTime = document.getElementById('hud-time'); D.hudScore = document.getElementById('hud-score'); D.hudLeft = document.getElementById('hud-left');
+      D.btnStartTimer = document.getElementById('btn-start-timer'); D.btnCancelTimer = document.getElementById('btn-cancel-timer');
+      D.btnResultRetry = document.getElementById('btn-result-retry'); D.btnResultBack = document.getElementById('btn-result-back');
+      D.resultScore = document.getElementById('result-score'); D.resultTitleName = document.getElementById('result-title-name');
+      D.resultTitleDesc = document.getElementById('result-title-desc'); D.resultSub = document.getElementById('result-sub');
+
+      D.btnTimerEntry.onclick = () => { if (D.timerOverlay) D.timerOverlay.classList.add('active'); };
+      D.btnCancelTimer.onclick = () => { if (D.timerOverlay) D.timerOverlay.classList.remove('active'); };
+      D.btnStartTimer.onclick = startTimerMode;
+      D.btnResultRetry.onclick = () => { if (D.resultOverlay) D.resultOverlay.classList.remove('active'); startTimerMode(); };
+      D.btnResultBack.onclick = () => exitTimerMode();
+
+      window.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const key = e.key.toLowerCase();
+        if (KEY_MAP[key]) { KEYS[key] = true; e.preventDefault(); }
+        // ESC 退出计时模式
+        if (e.key === 'Escape' && STATE.timer.active) exitTimerMode();
+      });
+      window.addEventListener('keyup', (e) => {
+        const key = e.key.toLowerCase();
+        if (KEY_MAP[key]) { KEYS[key] = false; }
+      });
+      window.addEventListener('blur', () => {
+        for (const k of Object.keys(KEYS)) KEYS[k] = false;
+      });
+    }
+
+    // =====================================================================
+    //  主循环
+    // =====================================================================
+    function processKeyboardInput(dt) {
+      if (STATE.estop) return false;
+      let changed = false;
+      const speed = 55 * dt;
+      const clawSpeed = 95 * dt;
+
+      for (const [key, pressed] of Object.entries(KEYS)) {
+        if (!pressed) continue;
+        const map = KEY_MAP[key];
+        if (!map) continue;
+        if (map.joint) {
+          const link = CONFIG.links.find(l => l.name === map.joint);
+          if (link) {
+            STATE.targetJointAngles[map.joint] = clamp(
+              STATE.targetJointAngles[map.joint] + map.dir * speed,
+              link.min,
+              link.max
+            );
+            changed = true;
+          }
+        } else if (map.claw) {
+          setClaw(STATE.clawPct + map.claw * clawSpeed);
+          changed = true;
+        }
+      }
+
+      // 平滑阻尼插值：仅在手动模式下平滑跟随目标角度，消除滑块/键盘微步卡顿
+      if (!STATE.aiBusy) {
+        const alpha = 1 - Math.exp(-24 * dt);
+        for (const link of CONFIG.links) {
+          const id = link.name;
+          const cur = STATE.jointAngles[id];
+          const tgt = STATE.targetJointAngles[id];
+          const diff = tgt - cur;
+          if (Math.abs(diff) > 0.005) {
+            setJointAngle(id, cur + diff * alpha, false);
+            changed = true;
+          } else if (diff !== 0) {
+            setJointAngle(id, tgt, false);
+          }
+        }
+      }
+      return changed;
+    }
+
+    function processClawAutoLogic() {
+      if (STATE.estop || STATE.aiBusy) return;
+      const openPct = getClawOpenPercent();
+      if (!STATE.isHolding && openPct < 15) {
+        tryGrabNear(true);
+      } else if (STATE.isHolding && openPct > 85) {
+        manualRelease();
+      }
+    }
+
+    function updateTelemetry(dt) {
+      if (STATE.tcpMarker) {
+        STATE.tcpMarker.getWorldPosition(STATE.tcpPos);
+        const dist = STATE.tcpPos.distanceTo(STATE.prevTcpPos);
+        STATE.tcpSpeed = dist / Math.max(dt, 0.001);
+        STATE.prevTcpPos.copy(STATE.tcpPos);
+      }
+      const nowMs = performance.now();
+      if (nowMs - STATE.lastTelemetryTime < 50) return;
+      STATE.lastTelemetryTime = nowMs;
+
+      if (STATE.tcpMarker) {
+        if (D.telX) D.telX.textContent = fmt(STATE.tcpPos.x);
+        if (D.telY) D.telY.textContent = fmt(STATE.tcpPos.y);
+        if (D.telZ) D.telZ.textContent = fmt(STATE.tcpPos.z);
+        const radius = Math.hypot(STATE.tcpPos.x, STATE.tcpPos.z);
+        if (D.telRadius) D.telRadius.textContent = fmt(radius);
+        if (D.telSpeed) D.telSpeed.textContent = fmt(STATE.tcpSpeed) + ' u/s';
+        const fk = computeForwardKinematics(getCurrentAngles());
+        const error = fk.tcp.distanceTo(STATE.tcpPos);
+        if (D.telError) D.telError.textContent = fmt3(error);
+      }
+      if (D.clock) D.clock.textContent = now();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(STATE.clock.getDelta(), 0.05) || 0.016;
+      STATE.frameCount++;
+      TWEEN.update();
+      if (STATE.controls) STATE.controls.update();
+      if (STATE.particles) {
+        const positions = STATE.particles.geometry.attributes.position.array;
+        for (let i = 0; i < positions.length; i += 3) {
+          positions[i+1] += Math.sin(STATE.frameCount * 0.01 + positions[i]) * 0.02;
+          if (positions[i+1] > 40) positions[i+1] = 0;
+        }
+        STATE.particles.geometry.attributes.position.needsUpdate = true;
+      }
+      if (!STATE.estop) {
+        processKeyboardInput(dt);
+        processClawAutoLogic();
+        updateTelemetry(dt);
+        if (STATE.frameCount % 5 === 0 && STATE.tcpSpeed > 0.1) updateTrajectory();
+      }
+      if (STATE.renderer && STATE.scene && STATE.camera) STATE.renderer.render(STATE.scene, STATE.camera);
+    }
+
+    function bootSystem() {
+      try {
+        STATE.scene = new THREE.Scene();
+        STATE.camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 300);
+        STATE.camera.position.set(32, 28, 36);
+        STATE.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        STATE.renderer.setSize(window.innerWidth, window.innerHeight);
+        STATE.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        STATE.renderer.shadowMap.enabled = true; STATE.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        STATE.renderer.toneMapping = THREE.ACESFilmicToneMapping; STATE.renderer.toneMappingExposure = 1.1;
+        document.body.appendChild(STATE.renderer.domElement);
+        STATE.controls = new OrbitControls(STATE.camera, STATE.renderer.domElement);
+        STATE.controls.enableDamping = true; STATE.controls.dampingFactor = 0.08;
+        STATE.controls.target.set(0, 6, 0); STATE.controls.maxPolarAngle = Math.PI / 2 - 0.05;
+        STATE.controls.minDistance = 8; STATE.controls.maxDistance = 100; STATE.controls.update();
+
+        buildScene(); buildRobot(); initUI();
+        createMaterial('box', 7, 6, 0xff6b6b);
+        createMaterial('sphere', -7, -5, 0x339af0);
+        createMaterial('box', 10, -8, 0xfcc419);
+        createMaterial('sphere', -9, 7, 0x51cf66);
+
+        if (STATE.tcpMarker) { STATE.tcpMarker.getWorldPosition(STATE.tcpPos); STATE.prevTcpPos.copy(STATE.tcpPos); }
+        animate();
+        addLog(' CyberArm 双托盘识别引擎 v8.0 启动', '#00ffbd', 'INIT');
+        addLog(' 方形托盘(青) ← 方形物料 | 圆形托盘(橙) ← 球形物料', '#3b82f6', 'SYS');
+        addLog(' 手动关节: [Q/A]J1 [W/S]J2 [E/D]J3 [R/F]J4 [T/G]J5 [Z/X]夹爪', '#94a3b8', 'TIP');
+        addLog(' 夹爪自动判定: 闭合<15%抓取 | 张开>85%释放', '#00ffbd', 'GRIP');
+        addLog(' 点击右下角"计时模式"开始5分钟挑战', '#fbbf24', 'TIP');
+        addLog(' 系统就绪', '#00ffbd', 'READY');
+        setTaskStatus('系统就绪 · 双托盘识别引擎', 'normal');
+        setTimeout(() => { if (D.loader) D.loader.classList.add('hidden'); }, 600);
+      } catch (err) { showFatal(`系统启动失败: ${err.message}`); }
+    }
+
+    window.addEventListener('resize', () => {
+      if (!STATE.camera || !STATE.renderer) return;
+      STATE.camera.aspect = window.innerWidth / window.innerHeight;
+      STATE.camera.updateProjectionMatrix();
+      STATE.renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    bootSystem();
+    window.CyberArm = { STATE, CONFIG, solveIK, computeForwardKinematics, getCurrentAngles, setAllAngles };
+  </script>
+</body>
+</html>
